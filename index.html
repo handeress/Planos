@@ -54,6 +54,12 @@ input.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);bord
 .vacio{text-align:center;color:var(--gris);padding:30px 16px}
 #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:var(--tinta);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
 #toast.on{opacity:1}
+.card{position:relative}.card.marc{border-color:var(--acento);box-shadow:0 0 0 2px var(--acento)}
+.card .chk{position:absolute;top:6px;left:6px;width:30px;height:30px;border-radius:999px;background:#fff;border:2px solid var(--gris);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
+.card.marc .chk{background:var(--acento);border-color:var(--acento)}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--tinta);color:#fff;display:flex;gap:8px;align-items:center;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.selbar span{flex:1;font-weight:700}.selbar .btn.sec{background:transparent;color:#fff;border-color:#6b655b}
+main.consel{padding-bottom:90px}
 </style>
 </head>
 <body>
@@ -65,11 +71,12 @@ input.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);bord
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.4';
+const VERSION='1.5';
+const DEMO=location.search.includes('demo');
 const GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'planos'};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const S={vista:'inicio',proy:localStorage.getItem('pl_proy')||'',tema:null,modelo:null,q:'',verArch:false};
+const S={vista:'inicio',proy:localStorage.getItem('pl_proy')||'',tema:null,modelo:null,q:'',verArch:false,sel:null};
 // 3D: la app le agrega al visor el código que guarda la vista y lo recarga si el celular lo borró.
 const VISOR_JS="/* Agregado por la app: recuerda la vista del 3D y lo recarga solo si el celular lo borr\u00f3 al cambiar de app. */\n(function(){\n  var K='visor3d:'+(window.__VK||location.pathname);\n  var cv=document.querySelector('canvas'), perdido=false;\n  if(cv)cv.addEventListener('webglcontextlost',function(){perdido=true;});\n  function glPerdido(){try{var g=cv&&(cv.getContext('webgl')||cv.getContext('experimental-webgl'));return perdido||(g&&g.isContextLost&&g.isContextLost());}catch(e){return perdido;}}\n  var V=window.__V||null,ok=!!(V&&V.cam&&V.state&&V.PARTS);\n  var cam=ok?V.cam:null,state=ok?V.state:null,PARTS=ok?V.PARTS:[],MOVS=ok?V.MOVS:[];\n  function leer(){if(!ok)return null;var M=MOVS||[];\n    return {cam:{t:cam.t.slice(),r:cam.r,yaw:cam.yaw,pitch:cam.pitch},f:state.f,clip:state.clip,cx:state.cx,ex:state.exT,\n      open:M.map(function(g){return g.oT;}),hid:PARTS.map(function(p){return p.hidden?1:0;}).join(''),vis:PARTS.map(function(p){return p.vis===false?0:1;}).join(''),t:Date.now()};}\n  var ult='';\n  function guardar(){var s=leer();if(!s)return;var j=JSON.stringify(Object.assign({},s,{t:0}));if(j===ult)return;ult=j;try{localStorage.setItem(K,JSON.stringify(s));}catch(e){}}\n  function poner(){var s;try{s=JSON.parse(localStorage.getItem(K)||'null');}catch(e){}\n    if(!s||!ok)return;\n    try{if(s.hid&&s.hid.length===PARTS.length)PARTS.forEach(function(p,i){p.hidden=s.hid[i]==='1';});}catch(e){}\n    try{if(s.vis&&s.vis.length===PARTS.length)PARTS.forEach(function(p,i){p.vis=s.vis[i]==='1';});}catch(e){}\n    try{if(s.f&&V.filtrar)V.filtrar(s.f);}catch(e){}\n    try{if(s.open&&s.open.length===MOVS.length&&MOVS.length){MOVS.forEach(function(g,i){g.oT=s.open[i];g.o=s.open[i];});if(V.syncOpen)V.syncOpen();}}catch(e){}\n    try{state.cx=s.cx||0;var cx=document.getElementById('cutX');if(cx)cx.value=state.cx;if(V.setClip)V.setClip(!!s.clip);}catch(e){}\n    try{state.exT=state.ex=s.ex||0;var ex=document.getElementById('exp');if(ex)ex.value=state.exT;}catch(e){}\n    try{if(s.cam){cam.t=s.cam.t;cam.r=s.cam.r;cam.yaw=s.cam.yaw;cam.pitch=s.cam.pitch;}if(V.markView)V.markView('');}catch(e){}\n    try{if(V.refresh)V.refresh();if(V.req)V.req();}catch(e){}\n    ult=JSON.stringify(Object.assign({},leer(),{t:0}));}\n  poner();\n  if(ok)setInterval(guardar,1000);\n  document.addEventListener('visibilitychange',function(){if(document.hidden){guardar();}else if(glPerdido()){guardar();location.reload();}});\n  window.addEventListener('pagehide',guardar);\n  window.addEventListener('pageshow',function(){if(glPerdido())location.reload();});\n})();\n",VISOR_EXP=";try{window.__V={cam:cam,state:state,PARTS:PARTS,MOVS:(typeof MOVS!=='undefined'?MOVS:[]),filtrar:(typeof filtrar==='function'?filtrar:null),syncOpen:(typeof syncOpen==='function'?syncOpen:null),setClip:(typeof setClip==='function'?setClip:null),markView:(typeof markView==='function'?markView:null),refresh:(typeof refresh==='function'?refresh:null),req:(typeof req==='function'?req:null)};}catch(e){}\n";
 function conGuardado(html,clave){let h=html;const a=h.indexOf('const cam=');if(a>=0){const fin=h.indexOf('</script',a),j=h.lastIndexOf('})();',fin);if(j>a)h=h.slice(0,j)+VISOR_EXP+h.slice(j);}const t='<script>window.__VK='+JSON.stringify(clave)+';'+VISOR_JS.replace(/<\/script/gi,'<\\/script')+'<\/script>';const i=h.toLowerCase().lastIndexOf('</body>');return i>=0?h.slice(0,i)+t+h.slice(i):h+t;}
@@ -91,13 +98,20 @@ async function cacheDe(){try{return await caches.open('planos-datos');}catch(e){
 async function red(ruta){const r=await fetch('https://api.github.com/repos/'+GH.dueno+'/'+GH.repo+'/contents/'+ruta.split('/').map(encodeURIComponent).join('/'),
   {cache:'no-store',headers:{'Authorization':'Bearer '+token,'Accept':'application/vnd.github.raw+json','X-GitHub-Api-Version':'2022-11-28'}});
   if(!r.ok){if(r.status===401)throw new Error('La llave no sirve o venció.');throw new Error('No se pudo traer '+ruta+' ('+r.status+').');} return r.blob();}
-async function archivo(ruta,v,{refrescar=false}={}){const k='https://datos.local/'+ruta+'?v='+(v||'');const c=await cacheDe();
+function demoImg(ruta){const t=ruta.split('/').slice(-2).join(' · ');let f='';for(let i=0;i<8;i++)f+=`<rect x="${60+i*120}" y="200" width="90" height="${200+i*30}" fill="none" stroke="#000" stroke-width="3"/>`;
+  return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="850"><rect width="1100" height="850" fill="#fff"/><text x="550" y="100" font-size="44" text-anchor="middle" font-family="sans-serif">${t}</text>${f}</svg>`],{type:'image/svg+xml'});}
+const DEMO_IND={proyectos:[{id:'obra-a',nombre:'Obra A',modelos:[],archivo:[],temas:[
+  {id:'planta',titulo:'Planta general',grupo:'Arquitectura',estado:'aprobado',fecha:'2026-11-20',hojas:[{titulo:'A101',lo:'d/planta/l1',hi:'d/planta/h1'},{titulo:'A102',lo:'d/planta/l2',hi:'d/planta/h2'}]},
+  {id:'porton',titulo:'Portón',grupo:'Arquitectura',estado:'vigente',fecha:'2026-11-21',rev:'rev2',hojas:[{titulo:'Portón',lo:'d/porton/l1',hi:'d/porton/h1'}]},
+  {id:'closet',titulo:'Closet armado',grupo:'Muebles',estado:'borrador',fecha:'2026-11-22',hojas:[{titulo:'Closet',lo:'d/closet/l1',hi:'d/closet/h1'}]}]}]};
+async function archivo(ruta,v,{refrescar=false}={}){if(DEMO)return demoImg(ruta);const k='https://datos.local/'+ruta+'?v='+(v||'');const c=await cacheDe();
   if(c&&!refrescar){const g=await c.match(k);if(g)return g.blob();}
   if(!token||!navigator.onLine){ if(c){const g=await c.match(k);if(g)return g.blob();} throw new Error('sin señal'); }
   const b=await red(ruta); if(c)await c.put(k,new Response(b)); return b;}
 async function url(ruta,v){const k=ruta+'?'+v;if(urls[k])return urls[k];urls[k]=URL.createObjectURL(await archivo(ruta,v));return urls[k];}
 
 async function cargarIndice(refrescar){
+  if(DEMO){ind=DEMO_IND;estado='Modo demo: datos de ejemplo.';return pintar();}
   try{const c=await cacheDe();const k='https://datos.local/planos/indice.json';
     if(!refrescar&&c){const g=await c.match(k);if(g&&!ind){ind=JSON.parse(await (await g.blob()).text());pintar();}}
     if(token&&navigator.onLine){const b=await red(GH.carpeta+'/indice.json');if(c)await c.put(k,new Response(b));ind=JSON.parse(await b.text());estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
@@ -110,11 +124,12 @@ function badge(e){return e?`<span class="est ${esc(e)}">${e==='aprobado'?'Aproba
 function fecha(f){if(!f)return'';const[a,m,d]=f.split('-');return d+'/'+m+'/'+a;}
 
 // Atrás: subpágina → página inicial del elemento → inicio de la app → cierra la app.
-function nivel(){return S.vista==='inicio'?0:1;}
+function nivel(){return S.vista==='inicio'&&!S.sel?0:1;}
 function syncHist(){guardarLugar();const L=nivel(),n=(history.state&&history.state.n)||0;if(L>n){for(let i=n+1;i<=L;i++)history.pushState({n:i},'');}else if(L===n)history.replaceState({n:L},'');else history.go(L-n);}
-window.addEventListener('popstate',e=>{const z=$('#zoom');if(z&&z.style.display==='block'){z.style.display='none';return;}const n=(e.state&&e.state.n)||0;if(n===0)S.vista='inicio';scrollTo(0,0);pintar();});
+window.addEventListener('popstate',e=>{const z=$('#zoom');if(z&&z.style.display==='block'){z.style.display='none';return;}const n=(e.state&&e.state.n)||0;if(n===0){S.vista='inicio';S.sel=null;}scrollTo(0,0);pintar();});
 function pintar(){syncHist();
-  $('#atras').hidden=S.vista==='inicio';
+  $('#atras').hidden=S.vista==='inicio'&&!S.sel;
+  if(S.vista!=='inicio')S.sel=null;selBar();
   if(S.vista==='ajustes')return pintarAjustes();
   const p=proyecto(); if(!p){$('#main').innerHTML=`<div class="estado" id="est">${esc(estado||'Cargando…')}</div>`;return;}
   if(S.vista==='tema'){const t=p.temas.find(x=>x.id===S.tema)||(p.archivo||[]).find(x=>x._id===S.tema);if(t)return pintarTema(p,t);S.vista='inicio';}
@@ -126,18 +141,21 @@ function pintar(){syncHist();
   let h=`<div class="estado" id="est">${esc(estado)}</div><div class="chips">${ind.proyectos.map(x=>`<button class="chip${x.id===p.id?' on':''}" data-p="${esc(x.id)}">${esc(x.nombre)}</button>`).join('')}</div>`;
   if(p.nota)h+=`<div class="nota">${esc(p.nota)}</div>`;
   if((p.modelos||[]).length)h+=`<h2 class="g">3D</h2><div class="m3">${p.modelos.map(m=>`<button data-m="${esc(m.id)}">🧊 ${esc(m.titulo)}</button>`).join('')}</div>`;
+  if(p.temas.length&&!S.sel)h+=`<div class="fila"><button class="btn sec" id="selOn">📤 Compartir varios PDF</button></div>`;
+  if(S.sel)h+=`<div class="nota">Marca los planos que vas a compartir y toca Compartir abajo.</div>`;
   if(p.temas.length)h+=`<h2 class="g">Buscar</h2><input class="buscar" id="q" type="search" placeholder="Plano, hoja o grupo (ej. A104, tanques)" value="${esc(S.q)}">`;
-  for(const[g,ts]of Object.entries(grupos)){h+=`<h2 class="g">${esc(g)}</h2><div class="grid">`+ts.map(t=>`<button class="card" data-t="${esc(t.id)}"><img class="mini" data-mini="${esc(t.hojas[0]?t.hojas[0].lo:'')}" data-v="${esc(t.fecha)}" alt=""><div class="t">${esc(t.titulo)}</div><div class="s">${badge(t.estado)}${fecha(t.fecha)} · ${t.hojas.length} ${t.hojas.length===1?'hoja':'hojas'}</div></button>`).join('')+`</div>`;}
+  for(const[g,ts]of Object.entries(grupos)){h+=`<h2 class="g">${esc(g)}</h2><div class="grid">`+ts.map(t=>`<button class="card${S.sel&&S.sel.includes(t.id)?' marc':''}" data-t="${esc(t.id)}">${S.sel?'<span class="chk">✓</span>':''}<img class="mini" data-mini="${esc(t.hojas[0]?t.hojas[0].lo:'')}" data-v="${esc(t.fecha)}" alt=""><div class="t">${esc(t.titulo)}</div><div class="s">${badge(t.estado)}${fecha(t.fecha)} · ${t.hojas.length} ${t.hojas.length===1?'hoja':'hojas'}</div></button>`).join('')+`</div>`;}
   if(p.temas.length&&!temas.length)h+='<div class="vacio">Nada con esa búsqueda.</div>';
   if((p.archivo||[]).length)h+=S.verArch?`<h2 class="g">Archivo (revisiones reemplazadas)</h2>`+p.archivo.map((a,i)=>`<div class="arch">${a.hojas&&a.hojas.length?`<button class="btn sec" style="float:right" data-a="${i}">Ver</button>`:''}<b>${esc(a.titulo)}</b> ${badge(a.estado)}<div class="s">${fecha(a.fecha)} · ${esc(a.motivo||'')}</div>${a.drive?`<a class="s" href="${esc(a.drive)}" target="_blank" rel="noopener">PDF en Drive</a>`:''}</div>`).join('')
     :`<div class="fila"><button class="btn sec" id="verArch">Archivo (${p.archivo.length})</button></div>`;
   if(p.temas.length)h+=`<div class="fila"><button class="btn" id="bajar">Guardar ${esc(p.nombre)} para usar sin señal</button></div>`;
   $('#main').innerHTML=h;
   const m=$('#main');
-  m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.proy=b.dataset.p;localStorage.setItem('pl_proy',S.proy);S.verArch=false;pintar();});
-  m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{S.vista='tema';S.tema=b.dataset.t;scrollTo(0,0);pintar();});
+  m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.proy=b.dataset.p;if(S.sel)S.sel=[];localStorage.setItem('pl_proy',S.proy);S.verArch=false;pintar();});
+  m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(S.sel){const i=S.sel.indexOf(b.dataset.t);i<0?S.sel.push(b.dataset.t):S.sel.splice(i,1);b.classList.toggle('marc');selBar();return;}S.vista='tema';S.tema=b.dataset.t;scrollTo(0,0);pintar();});
   m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S.vista='3d';S.modelo=b.dataset.m;pintar();});
   m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=p.archivo[+b.dataset.a];a._id='arch-'+b.dataset.a;S.vista='tema';S.tema=a._id;scrollTo(0,0);pintar();});
+  const so=$('#selOn');if(so)so.onclick=()=>{S.sel=[];pintar();};
   const va=$('#verArch');if(va)va.onclick=()=>{S.verArch=true;pintar();};
   const bj=$('#bajar');if(bj)bj.onclick=()=>bajarTodo(p,bj);
   const qi=$('#q');if(qi)qi.oninput=()=>{S.q=qi.value;clearTimeout(qi._t);qi._t=setTimeout(()=>{pintar();const n=$('#q');n.focus();n.setSelectionRange(n.value.length,n.value.length);},300);};
@@ -149,8 +167,9 @@ function pintarTema(p,t){
   let h=`<div class="fila">${badge(t.estado)}<span class="estado">${fecha(t.fecha)} · ${esc(p.nombre)}</span></div>`;
   if(t.motivo)h+=`<div class="nota">Archivado: ${esc(t.motivo)}</div>`;
   h+=t.hojas.map((x,i)=>`<div class="hoja"><div class="t"><span>${esc(x.titulo)}</span><span class="estado" style="margin:0">toca para ampliar</span></div><img data-i="${i}" alt="${esc(x.titulo)}"></div>`).join('');
-  if(t.drive)h+=`<div class="fila"><a class="btn sec" href="${esc(t.drive)}" target="_blank" rel="noopener">PDF en Drive</a></div>`;
+  h+=`<div class="fila">${t.hojas.length||t.pdf?`<button class="btn" id="bComp">📤 Compartir PDF</button>`:''}${t.drive?`<a class="btn sec" href="${esc(t.drive)}" target="_blank" rel="noopener">PDF en Drive</a>`:''}</div>`;
   $('#main').innerHTML=h;
+  const bc=$('#bComp');if(bc)bc.onclick=()=>compartir([itemTema(p,t)],bc);
   $('#main').querySelectorAll('[data-i]').forEach(async img=>{const x=t.hojas[+img.dataset.i];
     try{img.src=await url(x.lo,t.fecha);}catch(e){img.alt='Sin señal y sin guardar';}
     img.onclick=()=>zoom(x,t.fecha);});
@@ -173,8 +192,65 @@ function zpaso(f){const z=$('#zoom'),zi=$('#zi');const cx=(z.scrollLeft+z.client
   z.scrollLeft=cx*zi.offsetWidth-z.clientWidth/2;z.scrollTop=cy*zi.offsetHeight-z.clientHeight/2;}
 $('#zp').onclick=()=>zpaso(1.16);
 $('#zm').onclick=()=>zpaso(1/1.16);
+/* ===== Compartir PDF (WhatsApp u otra app) — uno o varios a la vez ===== */
+// Arma un PDF con imágenes JPG (una hoja por imagen, ancho carta horizontal) sin librerías.
+async function aJpg(b){if(/jpe?g/i.test(b.type))return b;
+  const u=URL.createObjectURL(b);try{const im=new Image();im.src=u;await im.decode();const c=document.createElement('canvas');c.width=im.naturalWidth||1100;c.height=im.naturalHeight||850;
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',.85));}finally{URL.revokeObjectURL(u);}}
+async function medida(b){const u=URL.createObjectURL(b);try{const im=new Image();im.src=u;await im.decode();return[im.naturalWidth,im.naturalHeight];}finally{URL.revokeObjectURL(u);}}
+async function pdfDeJpgs(blobs){const te=new TextEncoder(),partes=[],offs=[];let pos=0;
+  const pon=x=>{const u=typeof x==='string'?te.encode(x):x;partes.push(u);pos+=u.length;};
+  const obj=(n,cuerpo)=>{offs[n]=pos;pon(n+' 0 obj\n');for(const c of[].concat(cuerpo))pon(c);pon('\nendobj\n');};
+  pon('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const imgs=[];for(const b of blobs){const j=await aJpg(b);const[w,h]=await medida(j);imgs.push({d:new Uint8Array(await j.arrayBuffer()),w,h});}
+  const N=imgs.length,kids=imgs.map((_,i)=>(3+i*3)+' 0 R').join(' ');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,`<< /Type /Pages /Count ${N} /Kids [${kids}] >>`);
+  imgs.forEach((im,i)=>{const n=3+i*3,W=792,H=Math.round(792*im.h/im.w*100)/100;
+    const cs=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+    obj(n,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${n+2} 0 R >> >> /Contents ${n+1} 0 R >>`);
+    obj(n+1,[`<< /Length ${cs.length} >>\nstream\n`,cs,'\nendstream']);
+    obj(n+2,[`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.d.length} >>\nstream\n`,im.d,'\nendstream']);});
+  const total=3+N*3,xref=pos;let x=`xref\n0 ${total}\n0000000000 65535 f \n`;for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+  pon(x+`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(partes,{type:'application/pdf'});}
+const limpio=s=>String(s).replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,' ').trim();
+// items: [{nombre:'X.pdf', blob: async()=>Blob}]
+let pendiente=null;
+async function compartir(items,btn){if(!items.length)return toast('Marca al menos uno');
+  const t=btn&&btn.textContent;if(btn){btn.disabled=true;btn.textContent='Preparando…';}
+  const files=[];let n=0;
+  try{for(const it of items){n++;if(btn)btn.textContent='Preparando '+n+' de '+items.length+'…';let b=await it.blob();if(b.type!=='application/pdf')b=new Blob([b],{type:'application/pdf'});files.push(new File([b],limpio(it.nombre),{type:'application/pdf'}));}}
+  catch(e){if(btn){btn.disabled=false;btn.textContent=t;}return toast(e.message==='sin señal'?'Sin señal y sin guardar en el aparato':'No se pudo preparar el PDF');}
+  if(btn){btn.disabled=false;btn.textContent=t;}
+  await enviar(files);}
+async function enviar(files){
+  if(!(navigator.canShare&&navigator.canShare({files}))){for(const f of files){soltarArchivo(f,f.name);await new Promise(r=>setTimeout(r,500));}
+    return toast('Este navegador no comparte archivos: se descargaron');}
+  try{await navigator.share({files,title:files.length===1?files[0].name:files.length+' PDF'});pendiente=null;barraEnviar(false);}
+  catch(e){if(e.name==='AbortError'){pendiente=null;barraEnviar(false);return;}
+    // Si tardó en prepararlos, el celular pide otro toque para abrir el menú de compartir.
+    pendiente=files;barraEnviar(true);}}
+function soltarArchivo(blob,nombre){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nombre;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},4000);}
+function barraEnviar(v){let b=document.getElementById('envBar');
+  if(!b){b=document.createElement('div');b.id='envBar';b.className='selbar';document.body.appendChild(b);}
+  if(!v){b.remove();return;}
+  b.innerHTML=`<span>${pendiente.length===1?'PDF listo':pendiente.length+' PDF listos'}</span><button class="btn sec" id="envNo">Cancelar</button><button class="btn" id="envSi" style="background:var(--acento)">Compartir</button>`;
+  b.querySelector('#envSi').onclick=()=>enviar(pendiente);b.querySelector('#envNo').onclick=()=>{pendiente=null;barraEnviar(false);};}
+
+// Un plano → PDF: el original si Claude lo subió (campo pdf); si no, se arma con las hojas nítidas.
+function itemTema(p,t){return{nombre:p.nombre+' '+t.titulo+(t.rev&&!t.titulo.includes(t.rev)?' '+t.rev:'')+'.pdf',
+  blob:async()=>t.pdf?await archivo(t.pdf,t.fecha):await pdfDeJpgs(await Promise.all(t.hojas.map(x=>archivo(x.hi,t.fecha))))};}
+function selBar(){let b=document.getElementById('selBar');$('#main').classList.toggle('consel',!!S.sel);
+  if(!S.sel||S.vista!=='inicio'){if(b)b.remove();return;}
+  if(!b){b=document.createElement('div');b.id='selBar';b.className='selbar';document.body.appendChild(b);}
+  const p=proyecto();const n=S.sel.length;
+  b.innerHTML=`<span>${n?n+(n===1?' marcado':' marcados'):'Ninguno marcado'}</span><button class="btn sec" id="sTodos">${p&&n===p.temas.length?'Ninguno':'Todos'}</button><button class="btn" id="sComp" style="background:var(--acento)">Compartir</button>`;
+  b.querySelector('#sTodos').onclick=()=>{S.sel=n===p.temas.length?[]:p.temas.map(t=>t.id);pintar();};
+  b.querySelector('#sComp').onclick=e=>compartir(S.sel.map(id=>p.temas.find(t=>t.id===id)).filter(Boolean).map(t=>itemTema(p,t)),e.currentTarget);}
 async function bajarTodo(p,btn){if(!token||!navigator.onLine)return toast('Necesitas señal para guardar');
-  const lista=[];for(const t of p.temas)for(const x of t.hojas){lista.push([x.lo,t.fecha],[x.hi,t.fecha]);}for(const m of p.modelos||[])lista.push([m.visor,m.fecha]);
+  const lista=[];for(const t of p.temas){for(const x of t.hojas){lista.push([x.lo,t.fecha],[x.hi,t.fecha]);}if(t.pdf)lista.push([t.pdf,t.fecha]);}for(const m of p.modelos||[])lista.push([m.visor,m.fecha]);
   let n=0;btn.disabled=true;for(const[r,v]of lista){try{await archivo(r,v);}catch(e){}n++;btn.textContent='Guardando… '+n+' de '+lista.length;}
   btn.disabled=false;btn.textContent='Listo: '+p.nombre+' guardado para usar sin señal';}
 function pintarAjustes(){$('#titulo').textContent='Ajustes';
@@ -190,9 +266,9 @@ $('#atras').onclick=()=>history.back();
 $('#aj').onclick=()=>{S.vista='ajustes';pintar();};
 addEventListener('online',()=>cargarIndice(true));
 (async function(){
-  token=localStorage.getItem('pl_token')||'';if(!token){token=await llaveBitacora();if(token)localStorage.setItem('pl_token',token);}
+  token=localStorage.getItem('pl_token')||'';if(!token&&!DEMO){token=await llaveBitacora();if(token)localStorage.setItem('pl_token',token);}
   pintar(); cargarIndice(false);
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator&&!DEMO)navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 </script>
 </body>

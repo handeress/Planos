@@ -26,3 +26,4 @@ App para ver rápido, aun con mala señal, el plano vigente de cada tema de las 
 - 1.3 (23-nov-2026): recuerda el elemento y la pestaña al recargar (12 h); el 3D guarda su vista (cámara, filtros, corte, separación, abierto) y se recarga solo si el celular lo borra al cambiar de app.
 
 - 1.4 (25-nov-2026): zoom de la hoja en pasos más finos (×1,16 por toque: tres pasos intermedios donde antes había uno) y mantiene el centro de lo que se ve.
+- 1.5 (30-nov-2026): compartir PDF (WhatsApp u otra app) desde cada plano y "Compartir varios PDF" para marcar varios y mandarlos juntos. Usa el PDF original si el tema trae `pdf`; si no, arma el PDF con las hojas nítidas (h<n>.jpg). Modo `?demo`.
