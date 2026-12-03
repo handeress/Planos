@@ -8,6 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
 <script src="subir.js"></script>
+<script src="adjuntos.js"></script>
 <style>
 :root{--papel:#f4f1ea;--hoja:#fffdf8;--tinta:#1d1b18;--gris:#6b655b;--linea:#d9d3c7;--acento:#c2410c;--ok:#15803d;--amb:#a16207;--rojo:#b91c1c}
 *{box-sizing:border-box}
@@ -78,7 +79,7 @@ textarea.campo{min-height:70px;resize:vertical}
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.6';
+const VERSION='1.7';
 const DEMO=location.search.includes('demo');
 const GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'planos'};
 const $=s=>document.querySelector(s);
@@ -117,13 +118,15 @@ async function archivo(ruta,v,{refrescar=false}={}){if(DEMO)return demoImg(ruta)
   const b=await red(ruta); if(c)await c.put(k,new Response(b)); return b;}
 async function url(ruta,v){const k=ruta+'?'+v;if(urls[k])return urls[k];urls[k]=URL.createObjectURL(await archivo(ruta,v));return urls[k];}
 
+Adj.iniciar({carpeta:GH.carpeta,nombre:'Planos',demo:DEMO,token:()=>token,archivo:(r,v)=>archivo(r,v),
+  ver:(a,lo,hi)=>zoomF(lo,hi),toast:t=>toast(t),alCambiar:()=>{if(S.vista!=='subir')pintar();}});
 async function cargarIndice(refrescar){
   if(DEMO){base=DEMO_IND;unir();estado='Modo demo: datos de ejemplo.';return pintar();}
   try{const c=await cacheDe();const k='https://datos.local/planos/indice.json',ks='https://datos.local/planos/app/subidas.json';
-    if(!refrescar&&c&&!base){const g=await c.match(k);if(g){base=JSON.parse(await (await g.blob()).text());const gs=await c.match(ks);if(gs)subs=JSON.parse(await (await gs.blob()).text());unir();if(S.vista!=='subir')pintar();}}
+    if(!refrescar&&c&&!base){await Adj.leer(true);const g=await c.match(k);if(g){base=JSON.parse(await (await g.blob()).text());const gs=await c.match(ks);if(gs)subs=JSON.parse(await (await gs.blob()).text());unir();if(S.vista!=='subir')pintar();}}
     if(token&&navigator.onLine){const b=await red(GH.carpeta+'/indice.json');if(c)await c.put(k,new Response(b));base=JSON.parse(await b.text());
       try{subs=await Subir.leer(token,GH.carpeta);if(c)await c.put(ks,new Response(JSON.stringify(subs)));}catch(e){}
-      unir();estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
+      await Adj.leer();unir();estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
     else estado=token?'Sin señal: se muestra lo guardado.':'Sin llave. Abre la Bitácora una vez en este navegador o pega la llave en Ajustes.';
   }catch(e){estado=e.message||'No se pudo actualizar.';}
   if(S.vista!=='subir'||!$('#fOk'))pintar();
@@ -167,8 +170,9 @@ function pintar(){syncHist();
   if((p.archivo||[]).length)h+=S.verArch?`<h2 class="g">Archivo (revisiones reemplazadas)</h2>`+p.archivo.map((a,i)=>`<div class="arch">${a.hojas&&a.hojas.length?`<button class="btn sec" style="float:right" data-a="${i}">Ver</button>`:''}<b>${esc(a.titulo)}</b> ${badge(a.estado)}<div class="s">${fecha(a.fecha)} · ${esc(a.motivo||'')}</div>${a.drive?`<a class="s" href="${esc(a.drive)}" target="_blank" rel="noopener">PDF en Drive</a>`:''}</div>`).join('')
     :`<div class="fila"><button class="btn sec" id="verArch">Archivo (${p.archivo.length})</button></div>`;
   if(p.temas.length)h+=`<div class="fila"><button class="btn" id="bajar">Guardar ${esc(p.nombre)} para usar sin señal</button></div>`;
+  if(!S.sel)h+=Adj.seccion('proyecto:'+p.id,{titulo:'Imágenes y documentos de '+p.nombre,nota:'Lo general de los planos de la obra: referencias, fotos de sitio, planos de terceros. Lo de un plano va dentro del plano.'});
   $('#main').innerHTML=h;
-  const m=$('#main');
+  const m=$('#main');Adj.montar(m);
   m.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.proy=b.dataset.p;if(S.sel)S.sel=[];localStorage.setItem('pl_proy',S.proy);S.verArch=false;pintar();});
   m.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{if(S.sel){const i=S.sel.indexOf(b.dataset.t);i<0?S.sel.push(b.dataset.t):S.sel.splice(i,1);b.classList.toggle('marc');selBar();return;}S.vista='tema';S.tema=b.dataset.t;scrollTo(0,0);pintar();});
   m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S.vista='3d';S.modelo=b.dataset.m;pintar();});
@@ -187,7 +191,8 @@ function pintarTema(p,t){
   if(t.motivo)h+=`<div class="nota">Archivado: ${esc(t.motivo)}</div>`;
   h+=t.hojas.map((x,i)=>`<div class="hoja"><div class="t"><span>${esc(x.titulo)}</span><span class="estado" style="margin:0">toca para ampliar</span></div><img data-i="${i}" alt="${esc(x.titulo)}"></div>`).join('');
   h+=`<div class="fila">${t.hojas.length||t.pdf?`<button class="btn" id="bComp">📤 Compartir PDF</button>`:''}${t.drive?`<a class="btn sec" href="${esc(t.drive)}" target="_blank" rel="noopener">PDF en Drive</a>`:''}${t.motivo?'':`<button class="btn sec" id="bNueva">⬆ Subir nueva rev</button>`}</div>`;
-  $('#main').innerHTML=h;
+  if(!t.motivo)h+=Adj.seccion('tema:'+p.id+'/'+t.id,{v:t.rev||''});
+  $('#main').innerHTML=h;Adj.montar($('#main'));
   const bc=$('#bComp');if(bc)bc.onclick=()=>compartir([itemTema(p,t)],bc);
   const bn=$('#bNueva');if(bn)bn.onclick=()=>abrirSubir(p.id,t.id);
   $('#main').querySelectorAll('[data-i]').forEach(async img=>{const x=t.hojas[+img.dataset.i];
@@ -200,9 +205,10 @@ function pintar3d(m){$('#titulo').textContent=m.titulo;
     $('#full').onclick=()=>{f.requestFullscreen?f.requestFullscreen():f.webkitRequestFullscreen&&f.webkitRequestFullscreen();};}
     catch(e){$('#e3').textContent='No se pudo cargar el 3D (sin señal y sin guardar).';}})();}
 let zw=260;
-async function zoom(x,v){const zi=$('#zi');$('#zoom').style.display='block';zw=260;zi.style.width=zw+'%';
-  try{zi.src=await url(x.lo,v);}catch(e){}
-  $('#zl').hidden=false; try{zi.src=await url(x.hi,v);}catch(e){toast('Sin señal: se ve la versión liviana');} $('#zl').hidden=true;}
+function zoom(x,v){return zoomF(()=>url(x.lo,v),()=>url(x.hi,v));}
+async function zoomF(lo,hi){const zi=$('#zi');$('#zoom').style.display='block';zw=260;zi.style.width=zw+'%';
+  try{zi.src=await lo();}catch(e){}
+  $('#zl').hidden=false; try{zi.src=await hi();}catch(e){toast('Sin señal: se ve la versión liviana');} $('#zl').hidden=true;}
 $('#zc').onclick=()=>history.back();
 // La imagen ampliada cuenta como un paso más: atrás la cierra.
 new MutationObserver(()=>{const z=$('#zoom');if(z.style.display==='block'&&!(history.state&&history.state.zoom))history.pushState({n:((history.state&&history.state.n)||0)+1,zoom:1},'');}).observe($('#zoom'),{attributes:true,attributeFilter:['style']});
