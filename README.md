@@ -3,7 +3,7 @@
 App para ver rápido, aun con mala señal, el plano vigente de cada tema de las obras y sus 3D.
 
 - App: https://handeress.github.io/Planos/ (código público, sin datos).
-- Datos: repo privado `handeress/Bitacora-datos`, carpeta `planos/` (formato en su README) y visores en `visores/`. Los escribe Claude al cerrar un chat con planos; la app solo lee.
+- Datos: repo privado `handeress/Bitacora-datos`, carpeta `planos/` (formato en su README) y visores en `visores/`. Los escribe Claude al cerrar un chat con planos; lo que se sube desde la app va aparte en `planos/app/` (solo lo escribe la app) y la app lo une al mostrar.
 - Llave: la de la Bitácora (la toma sola en el mismo navegador) o pegada en Ajustes.
 
 ## Cómo carga rápido
@@ -27,3 +27,4 @@ App para ver rápido, aun con mala señal, el plano vigente de cada tema de las 
 
 - 1.4 (25-nov-2026): zoom de la hoja en pasos más finos (×1,16 por toque: tres pasos intermedios donde antes había uno) y mantiene el centro de lo que se ve.
 - 1.5 (30-nov-2026): compartir PDF (WhatsApp u otra app) desde cada plano y "Compartir varios PDF" para marcar varios y mandarlos juntos. Usa el PDF original si el tema trae `pdf`; si no, arma el PDF con las hojas nítidas (h<n>.jpg). Modo `?demo`.
+- 1.6 (03/12/2026): botón ⬆ Subir plano (inicio) y ⬆ Subir nueva rev (en cada tema): PDF o fotos; tema nuevo o existente (el anterior pasa al Archivo con el motivo). Escribe solo en `planos/app/` con la llave de la Bitácora, en un commit; si otro aparato sube al tiempo, reintenta sin pisar. pdf.js (jsDelivr) solo al subir.

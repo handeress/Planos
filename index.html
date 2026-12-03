@@ -7,6 +7,7 @@
 <title>Planos</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icono-192.png">
+<script src="subir.js"></script>
 <style>
 :root{--papel:#f4f1ea;--hoja:#fffdf8;--tinta:#1d1b18;--gris:#6b655b;--linea:#d9d3c7;--acento:#c2410c;--ok:#15803d;--amb:#a16207;--rojo:#b91c1c}
 *{box-sizing:border-box}
@@ -60,6 +61,12 @@ input.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);bord
 .selbar{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--tinta);color:#fff;display:flex;gap:8px;align-items:center;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 .selbar span{flex:1;font-weight:700}.selbar .btn.sec{background:transparent;color:#fff;border-color:#6b655b}
 main.consel{padding-bottom:90px}
+.campo{width:100%;background:var(--hoja);border:1px solid var(--linea);border-radius:10px;padding:11px 12px;min-height:46px}
+textarea.campo{min-height:70px;resize:vertical}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.prev{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-top:8px}
+.prev div{background:var(--hoja);border:1px solid var(--linea);border-radius:10px;overflow:hidden}.prev img{width:100%;display:block;aspect-ratio:11/8.5;object-fit:contain;background:#f0ece4}.prev input{border:0;border-top:1px solid var(--linea);width:100%;padding:8px;min-height:40px;background:transparent}
+.app{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;background:#ffedd5;color:var(--acento);margin-left:4px}
 </style>
 </head>
 <body>
@@ -71,7 +78,7 @@ main.consel{padding-bottom:90px}
 <div id="toast"></div>
 <script>
 'use strict';
-const VERSION='1.5';
+const VERSION='1.6';
 const DEMO=location.search.includes('demo');
 const GH={dueno:'handeress',repo:'Bitacora-datos',carpeta:'planos'};
 const $=s=>document.querySelector(s);
@@ -83,9 +90,9 @@ function conGuardado(html,clave){let h=html;const a=h.indexOf('const cam=');if(a
 // Recuerda dónde estabas (elemento y pestaña) para volver ahí al recargar o reabrir la app (hasta 12 h).
 const LUGAR_K='pl_lugar',LUGAR_C=["vista", "proy", "tema", "modelo"];
 function guardarLugar(){try{const o={t:Date.now()};LUGAR_C.forEach(k=>o[k]=S[k]);localStorage.setItem(LUGAR_K,JSON.stringify(o));}catch(e){}}
-(function(){try{const o=JSON.parse(localStorage.getItem(LUGAR_K)||'null');if(o&&Date.now()-o.t<12*3600e3&&o.vista!=='ajustes')LUGAR_C.forEach(k=>{if(o[k]!=null)S[k]=o[k];});}catch(e){}})();
+(function(){try{const o=JSON.parse(localStorage.getItem(LUGAR_K)||'null');if(o&&Date.now()-o.t<12*3600e3&&o.vista!=='ajustes'&&o.vista!=='subir')LUGAR_C.forEach(k=>{if(o[k]!=null)S[k]=o[k];});}catch(e){}})();
 
-let token='',ind=null,estado='',urls={};
+let token='',ind=null,base=null,subs=[],estado='',urls={};
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400);}
 function llaveBitacora(){return new Promise(res=>{try{const r=indexedDB.open('bitacora');
   r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){} res('');};r.onerror=()=>res('');
@@ -111,14 +118,24 @@ async function archivo(ruta,v,{refrescar=false}={}){if(DEMO)return demoImg(ruta)
 async function url(ruta,v){const k=ruta+'?'+v;if(urls[k])return urls[k];urls[k]=URL.createObjectURL(await archivo(ruta,v));return urls[k];}
 
 async function cargarIndice(refrescar){
-  if(DEMO){ind=DEMO_IND;estado='Modo demo: datos de ejemplo.';return pintar();}
-  try{const c=await cacheDe();const k='https://datos.local/planos/indice.json';
-    if(!refrescar&&c){const g=await c.match(k);if(g&&!ind){ind=JSON.parse(await (await g.blob()).text());pintar();}}
-    if(token&&navigator.onLine){const b=await red(GH.carpeta+'/indice.json');if(c)await c.put(k,new Response(b));ind=JSON.parse(await b.text());estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
+  if(DEMO){base=DEMO_IND;unir();estado='Modo demo: datos de ejemplo.';return pintar();}
+  try{const c=await cacheDe();const k='https://datos.local/planos/indice.json',ks='https://datos.local/planos/app/subidas.json';
+    if(!refrescar&&c&&!base){const g=await c.match(k);if(g){base=JSON.parse(await (await g.blob()).text());const gs=await c.match(ks);if(gs)subs=JSON.parse(await (await gs.blob()).text());unir();if(S.vista!=='subir')pintar();}}
+    if(token&&navigator.onLine){const b=await red(GH.carpeta+'/indice.json');if(c)await c.put(k,new Response(b));base=JSON.parse(await b.text());
+      try{subs=await Subir.leer(token,GH.carpeta);if(c)await c.put(ks,new Response(JSON.stringify(subs)));}catch(e){}
+      unir();estado='Al día · '+new Date().toLocaleTimeString('es-CO',{hour:'2-digit',minute:'2-digit'});}
     else estado=token?'Sin señal: se muestra lo guardado.':'Sin llave. Abre la Bitácora una vez en este navegador o pega la llave en Ajustes.';
   }catch(e){estado=e.message||'No se pudo actualizar.';}
-  pintar();
+  if(S.vista!=='subir'||!$('#fOk'))pintar();
 }
+// Une el índice de Claude con lo subido desde la app (planos/app/subidas.json): la rev subida queda vigente y la anterior pasa al Archivo.
+function unir(){if(!base)return;const d=JSON.parse(JSON.stringify(base));
+  for(const s of subs.slice().sort((a,b)=>String(a.creado).localeCompare(String(b.creado)))){if(Subir.incorporada(base,s.id))continue;
+    let p=d.proyectos.find(x=>x.id===s.proyecto.id);if(!p){p={id:s.proyecto.id,nombre:s.proyecto.nombre,temas:[],modelos:[],archivo:[]};d.proyectos.push(p);}
+    p.archivo=p.archivo||[];const nt=Object.assign({},s.tema,{subida:s.id});const i=p.temas.findIndex(t=>t.id===nt.id);
+    if(i>=0){const o=p.temas[i];p.archivo.unshift(Object.assign({},o,{tema:o.id,motivo:s.motivo||('Reemplazado por un plano subido desde la app ('+fecha(nt.fecha)+')')}));p.temas[i]=nt;}
+    else p.temas.push(nt);}
+  ind=d;}
 function proyecto(){if(!ind)return null;let p=ind.proyectos.find(x=>x.id===S.proy);if(!p){p=ind.proyectos[0];S.proy=p.id;}return p;}
 function badge(e){return e?`<span class="est ${esc(e)}">${e==='aprobado'?'Aprobado':e==='borrador'?'Borrador':'Vigente'}</span>`:'';}
 function fecha(f){if(!f)return'';const[a,m,d]=f.split('-');return d+'/'+m+'/'+a;}
@@ -131,6 +148,7 @@ function pintar(){syncHist();
   $('#atras').hidden=S.vista==='inicio'&&!S.sel;
   if(S.vista!=='inicio')S.sel=null;selBar();
   if(S.vista==='ajustes')return pintarAjustes();
+  if(S.vista==='subir'&&ind)return pintarSubir();
   const p=proyecto(); if(!p){$('#main').innerHTML=`<div class="estado" id="est">${esc(estado||'Cargando…')}</div>`;return;}
   if(S.vista==='tema'){const t=p.temas.find(x=>x.id===S.tema)||(p.archivo||[]).find(x=>x._id===S.tema);if(t)return pintarTema(p,t);S.vista='inicio';}
   if(S.vista==='3d'){const m=(p.modelos||[]).find(x=>x.id===S.modelo);if(m)return pintar3d(m);S.vista='inicio';}
@@ -141,10 +159,10 @@ function pintar(){syncHist();
   let h=`<div class="estado" id="est">${esc(estado)}</div><div class="chips">${ind.proyectos.map(x=>`<button class="chip${x.id===p.id?' on':''}" data-p="${esc(x.id)}">${esc(x.nombre)}</button>`).join('')}</div>`;
   if(p.nota)h+=`<div class="nota">${esc(p.nota)}</div>`;
   if((p.modelos||[]).length)h+=`<h2 class="g">3D</h2><div class="m3">${p.modelos.map(m=>`<button data-m="${esc(m.id)}">🧊 ${esc(m.titulo)}</button>`).join('')}</div>`;
-  if(p.temas.length&&!S.sel)h+=`<div class="fila"><button class="btn sec" id="selOn">📤 Compartir varios PDF</button></div>`;
+  if(!S.sel)h+=`<div class="fila"><button class="btn" id="bSubir">⬆ Subir plano</button>${p.temas.length?`<button class="btn sec" id="selOn">📤 Compartir varios PDF</button>`:''}</div>`;
   if(S.sel)h+=`<div class="nota">Marca los planos que vas a compartir y toca Compartir abajo.</div>`;
   if(p.temas.length)h+=`<h2 class="g">Buscar</h2><input class="buscar" id="q" type="search" placeholder="Plano, hoja o grupo (ej. A104, tanques)" value="${esc(S.q)}">`;
-  for(const[g,ts]of Object.entries(grupos)){h+=`<h2 class="g">${esc(g)}</h2><div class="grid">`+ts.map(t=>`<button class="card${S.sel&&S.sel.includes(t.id)?' marc':''}" data-t="${esc(t.id)}">${S.sel?'<span class="chk">✓</span>':''}<img class="mini" data-mini="${esc(t.hojas[0]?t.hojas[0].lo:'')}" data-v="${esc(t.fecha)}" alt=""><div class="t">${esc(t.titulo)}</div><div class="s">${badge(t.estado)}${fecha(t.fecha)} · ${t.hojas.length} ${t.hojas.length===1?'hoja':'hojas'}</div></button>`).join('')+`</div>`;}
+  for(const[g,ts]of Object.entries(grupos)){h+=`<h2 class="g">${esc(g)}</h2><div class="grid">`+ts.map(t=>`<button class="card${S.sel&&S.sel.includes(t.id)?' marc':''}" data-t="${esc(t.id)}">${S.sel?'<span class="chk">✓</span>':''}<img class="mini" data-mini="${esc(t.hojas[0]?t.hojas[0].lo:'')}" data-v="${esc(t.fecha)}" alt=""><div class="t">${esc(t.titulo)}</div><div class="s">${badge(t.estado)}${t.subida?'<span class="app">subido</span> ':''}${fecha(t.fecha)} · ${t.hojas.length} ${t.hojas.length===1?'hoja':'hojas'}</div></button>`).join('')+`</div>`;}
   if(p.temas.length&&!temas.length)h+='<div class="vacio">Nada con esa búsqueda.</div>';
   if((p.archivo||[]).length)h+=S.verArch?`<h2 class="g">Archivo (revisiones reemplazadas)</h2>`+p.archivo.map((a,i)=>`<div class="arch">${a.hojas&&a.hojas.length?`<button class="btn sec" style="float:right" data-a="${i}">Ver</button>`:''}<b>${esc(a.titulo)}</b> ${badge(a.estado)}<div class="s">${fecha(a.fecha)} · ${esc(a.motivo||'')}</div>${a.drive?`<a class="s" href="${esc(a.drive)}" target="_blank" rel="noopener">PDF en Drive</a>`:''}</div>`).join('')
     :`<div class="fila"><button class="btn sec" id="verArch">Archivo (${p.archivo.length})</button></div>`;
@@ -156,6 +174,7 @@ function pintar(){syncHist();
   m.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{S.vista='3d';S.modelo=b.dataset.m;pintar();});
   m.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const a=p.archivo[+b.dataset.a];a._id='arch-'+b.dataset.a;S.vista='tema';S.tema=a._id;scrollTo(0,0);pintar();});
   const so=$('#selOn');if(so)so.onclick=()=>{S.sel=[];pintar();};
+  const bs=$('#bSubir');if(bs)bs.onclick=()=>abrirSubir(p.id,'');
   const va=$('#verArch');if(va)va.onclick=()=>{S.verArch=true;pintar();};
   const bj=$('#bajar');if(bj)bj.onclick=()=>bajarTodo(p,bj);
   const qi=$('#q');if(qi)qi.oninput=()=>{S.q=qi.value;clearTimeout(qi._t);qi._t=setTimeout(()=>{pintar();const n=$('#q');n.focus();n.setSelectionRange(n.value.length,n.value.length);},300);};
@@ -167,9 +186,10 @@ function pintarTema(p,t){
   let h=`<div class="fila">${badge(t.estado)}<span class="estado">${fecha(t.fecha)} · ${esc(p.nombre)}</span></div>`;
   if(t.motivo)h+=`<div class="nota">Archivado: ${esc(t.motivo)}</div>`;
   h+=t.hojas.map((x,i)=>`<div class="hoja"><div class="t"><span>${esc(x.titulo)}</span><span class="estado" style="margin:0">toca para ampliar</span></div><img data-i="${i}" alt="${esc(x.titulo)}"></div>`).join('');
-  h+=`<div class="fila">${t.hojas.length||t.pdf?`<button class="btn" id="bComp">📤 Compartir PDF</button>`:''}${t.drive?`<a class="btn sec" href="${esc(t.drive)}" target="_blank" rel="noopener">PDF en Drive</a>`:''}</div>`;
+  h+=`<div class="fila">${t.hojas.length||t.pdf?`<button class="btn" id="bComp">📤 Compartir PDF</button>`:''}${t.drive?`<a class="btn sec" href="${esc(t.drive)}" target="_blank" rel="noopener">PDF en Drive</a>`:''}${t.motivo?'':`<button class="btn sec" id="bNueva">⬆ Subir nueva rev</button>`}</div>`;
   $('#main').innerHTML=h;
   const bc=$('#bComp');if(bc)bc.onclick=()=>compartir([itemTema(p,t)],bc);
+  const bn=$('#bNueva');if(bn)bn.onclick=()=>abrirSubir(p.id,t.id);
   $('#main').querySelectorAll('[data-i]').forEach(async img=>{const x=t.hojas[+img.dataset.i];
     try{img.src=await url(x.lo,t.fecha);}catch(e){img.alt='Sin señal y sin guardar';}
     img.onclick=()=>zoom(x,t.fecha);});
@@ -253,11 +273,62 @@ async function bajarTodo(p,btn){if(!token||!navigator.onLine)return toast('Neces
   const lista=[];for(const t of p.temas){for(const x of t.hojas){lista.push([x.lo,t.fecha],[x.hi,t.fecha]);}if(t.pdf)lista.push([t.pdf,t.fecha]);}for(const m of p.modelos||[])lista.push([m.visor,m.fecha]);
   let n=0;btn.disabled=true;for(const[r,v]of lista){try{await archivo(r,v);}catch(e){}n++;btn.textContent='Guardando… '+n+' de '+lista.length;}
   btn.disabled=false;btn.textContent='Listo: '+p.nombre+' guardado para usar sin señal';}
+/* ===== Subir plano (PDF o fotos) desde el celular o el PC ===== */
+let F=null;
+function abrirSubir(proy,tema){F={proy,tema,prep:null};S.vista='subir';scrollTo(0,0);pintar();}
+const opt=(v,t,sel)=>`<option value="${esc(v)}"${sel?' selected':''}>${esc(t)}</option>`;
+function pintarSubir(){if(!F)F={proy:S.proy,tema:'',prep:null};$('#titulo').textContent='Subir plano';
+  const p=ind.proyectos.find(x=>x.id===F.proy);const ts=p?p.temas:[];const t=ts.find(x=>x.id===F.tema);
+  const grupos=[...new Set(ts.map(x=>x.grupo).filter(Boolean))];
+  let h=`<div class="nota">Escoge el PDF o fotos del plano. Si el tema ya existe, el nuevo queda vigente y el anterior pasa al Archivo.</div>
+  <label class="et">Proyecto</label><select class="campo" id="fP">${ind.proyectos.map(x=>opt(x.id,x.nombre,x.id===F.proy)).join('')}${opt('__n','Nuevo proyecto…',F.proy==='__n')}</select>
+  ${F.proy==='__n'?`<input class="campo" id="fPn" placeholder="Nombre del proyecto" style="margin-top:6px" value="${esc(F.pn||'')}">`:''}
+  <label class="et">Tema</label><select class="campo" id="fT">${opt('','Tema nuevo…',!t)}${ts.map(x=>opt(x.id,(x.grupo?x.grupo+' · ':'')+x.titulo,x.id===F.tema)).join('')}</select>
+  ${!t?`<input class="campo" id="fTn" placeholder="Nombre del plano (ej. Portón V3)" style="margin-top:6px" value="${esc(F.tn||'')}"><input class="campo" id="fTg" list="gl" placeholder="Grupo (Arquitectura, Estructura…)" style="margin-top:6px" value="${esc(F.tg||'')}"><datalist id="gl">${grupos.map(g=>opt(g,g)).join('')}</datalist>`
+     :`<input class="campo" id="fTn" placeholder="Nombre" style="margin-top:6px" value="${esc(F.tn!=null?F.tn:t.titulo)}">`}
+  <div class="dos"><div><label class="et">Estado</label><select class="campo" id="fE">${[['vigente','Vigente'],['borrador','Borrador'],['aprobado','Aprobado']].map(([k,x])=>opt(k,x,(F.e||'vigente')===k)).join('')}</select></div>
+  <div><label class="et">Fecha</label><input class="campo" id="fF" type="date" value="${esc(F.f||Subir.hoy())}"></div></div>
+  ${t?`<label class="et">Por qué cambia (queda en el Archivo)</label><textarea class="campo" id="fM" placeholder="Ej. se subió el portón 10 cm">${esc(F.m||'')}</textarea>`:''}
+  <label class="et">Archivo</label><input class="campo" id="fA" type="file" accept="application/pdf,image/*" multiple>
+  <div id="prev" class="prev"></div><p class="estado" id="fEst"></p>
+  <div class="fila"><button class="btn" id="fOk" style="background:var(--acento)">⬆ Subir</button><button class="btn sec" id="fNo">Cancelar</button></div>`;
+  $('#main').innerHTML=h;
+  const v=id=>{const e=$(id);return e?e.value:undefined;};
+  const leer=()=>{F.pn=v('#fPn');F.tn=v('#fTn');F.tg=v('#fTg');F.e=v('#fE');F.f=v('#fF');F.m=v('#fM');if(F.prep)F.titulos=[...document.querySelectorAll('#prev input')].map(x=>x.value);};
+  $('#fP').onchange=()=>{leer();F.proy=$('#fP').value;F.tema='';F.tn=null;pintar();};
+  $('#fT').onchange=()=>{leer();F.tema=$('#fT').value;F.tn=null;pintar();};
+  pintarPrev();
+  $('#fA').onchange=async()=>{const fs=$('#fA').files;if(!fs.length)return;$('#fOk').disabled=true;
+    try{F.prep=await Subir.prepararHojas(fs,x=>$('#fEst').textContent=x);F.titulos=null;$('#fEst').textContent=F.prep.hojas.length+(F.prep.hojas.length===1?' hoja lista':' hojas listas');pintarPrev();}
+    catch(e){F.prep=null;$('#fEst').textContent=e.message||'No se pudo leer el archivo';}$('#fOk').disabled=false;};
+  $('#fNo').onclick=()=>{F=null;history.back();};
+  $('#fOk').onclick=async()=>{leer();await subirPlano();};}
+function pintarPrev(){const d=$('#prev');if(!d||!F.prep)return;
+  d.innerHTML=F.prep.hojas.map((x,i)=>`<div><img data-pv="${i}" alt=""><input value="${esc((F.titulos&&F.titulos[i])||x.titulo)}" aria-label="Nombre de la hoja"></div>`).join('');
+  d.querySelectorAll('[data-pv]').forEach(im=>{im.src=URL.createObjectURL(F.prep.hojas[+im.dataset.pv].lo);});}
+async function subirPlano(){const est=$('#fEst'),bt=$('#fOk');
+  const nuevoP=F.proy==='__n',p=nuevoP?null:ind.proyectos.find(x=>x.id===F.proy),t=p&&p.temas.find(x=>x.id===F.tema);
+  if(nuevoP&&!(F.pn||'').trim())return toast('Escribe el nombre del proyecto');
+  if(!(F.tn||'').trim())return toast('Escribe el nombre del plano');
+  if(!F.prep)return toast('Escoge el archivo');
+  if(!DEMO&&(!token||!navigator.onLine))return toast(token?'Necesitas señal para subir':'Falta la llave (Ajustes)');
+  const id=Subir.nuevoId(),proy=nuevoP?{id:Subir.slug(F.pn),nombre:F.pn.trim()}:{id:p.id,nombre:p.nombre};
+  let tid=t?t.id:Subir.slug(F.tn);if(!t&&p&&p.temas.some(x=>x.id===tid))tid+='-'+id.slice(-4);
+  const prep=Object.assign({},F.prep,{original:F.prep.original&&F.prep.original.ext==='pdf'?F.prep.original:null});
+  const r=Subir.rutasHojas(GH.carpeta,id,prep,F.titulos);
+  const tema={id:tid,titulo:F.tn.trim(),grupo:t?t.grupo:((F.tg||'').trim()||'Otros'),estado:F.e||'vigente',fecha:F.f||Subir.hoy(),hojas:r.hojas};
+  if(r.original)tema.pdf=r.original;
+  const reg={id,creado:new Date().toISOString(),tipo:'plano',proyecto:proy,tema,motivo:t?((F.m||'').trim()||''):'',mensaje:'Planos (app): '+proy.nombre+' · '+tema.titulo};
+  bt.disabled=true;
+  try{if(DEMO)subs=subs.concat([reg]);else subs=await Subir.enviar(token,GH.carpeta,reg,r.arch,x=>est.textContent=x);
+    if(!DEMO){const ca=await cacheDe();if(ca){for(const a of r.arch)await ca.put('https://datos.local/'+a.ruta+'?v='+tema.fecha,new Response(a.blob));await ca.put('https://datos.local/planos/app/subidas.json',new Response(JSON.stringify(subs)));}}
+    unir();F=null;toast('Subido: '+tema.titulo);S.proy=proy.id;localStorage.setItem('pl_proy',S.proy);S.vista='tema';S.tema=tid;scrollTo(0,0);pintar();}
+  catch(e){est.textContent='No se subió: '+(e.message||'error');bt.disabled=false;}}
 function pintarAjustes(){$('#titulo').textContent='Ajustes';
   $('#main').innerHTML=`<div class="estado" id="est">${esc(estado)}</div><div class="nota">Usa la llave de la Bitácora si ya la abriste en este navegador. Si no, pega aquí la llave "Bitacora celular".</div>
   <label class="et">Llave de GitHub</label><input class="campo" id="tok" type="password" placeholder="${token?'Hay una llave guardada':'github_pat_…'}">
   <div class="fila"><button class="btn" id="bTok">Guardar llave</button><button class="btn sec" id="bBit">Usar la de la Bitácora</button></div>
-  <div class="fila"><button class="btn sec" id="bSync">Buscar planos nuevos</button><button class="btn sec" id="bBorrar">Borrar lo guardado</button></div><p class="estado">Versión ${VERSION} · datos en ${GH.repo}/${GH.carpeta}</p>`;
+  <div class="fila"><button class="btn sec" id="bSync">Buscar planos nuevos</button><button class="btn sec" id="bBorrar">Borrar lo guardado</button></div><p class="estado">Versión ${VERSION} · datos en ${GH.repo}/${GH.carpeta} · lo subido desde la app va en ${GH.carpeta}/app/</p>`;
   $('#bTok').onclick=()=>{const v=$('#tok').value.trim();if(!v)return toast('Pega primero la llave');token=v;localStorage.setItem('pl_token',v);toast('Llave guardada');cargarIndice(true);};
   $('#bBit').onclick=async()=>{const v=await llaveBitacora();if(!v)return toast('No encontré la llave de la Bitácora en este navegador');token=v;localStorage.setItem('pl_token',v);toast('Llave de la Bitácora lista');cargarIndice(true);};
   $('#bSync').onclick=()=>cargarIndice(true);
