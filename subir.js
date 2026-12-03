@@ -1,4 +1,5 @@
 /* subir.js · subir planos y cuadros desde las apps de Andrés (copia igual en Cuadros, Planos y Fabricación).
+   - También guarda imágenes y documentos adjuntos (foto, leerJson, commit) para adjuntos.js.
    - Convierte un PDF o fotos en hojas: l<n>.jpg (800 px, calidad 55) y h<n>.jpg (2000 px, calidad 72).
    - Sube todo en un solo commit a Bitacora-datos con la llave de la Bitácora (API de datos de git).
    - Cada app guarda lo suyo en <carpeta>/app/subidas.json (solo lo escribe la app) y las imágenes en <carpeta>/app/<id>/.
@@ -130,5 +131,42 @@
   // ¿Claude ya incorporó esta subida en su índice?
   function incorporada(base, id) { try { return JSON.stringify(base).indexOf('"' + id + '"') >= 0; } catch (e) { return false; } }
 
-  window.Subir = { prepararHojas, leer, enviar, nuevoId, hoy, slug, rutasHojas, incorporada };
+  /* ===== Imágenes y documentos adjuntos (los usa adjuntos.js) ===== */
+  // Foto lista para subir: {hi: 2000 px, lo: 800 px} en JPG.
+  async function foto(file) { const b = await bitmap(file); try { return await hojaDe(b); } finally { if (b.close) b.close(); } }
+  // Lee un JSON de Bitacora-datos; si no existe, null.
+  async function leerJson(token, ruta) {
+    const t = await gh(token, '/contents/' + enc(ruta), { raw: true, permitir: [404] });
+    if (t && t._status === 404) return null;
+    return JSON.parse(t);
+  }
+  /* Un commit: sube archivos [{ruta, blob}], borra rutas `quitar` y reescribe `ruta` con mutar(datosActuales).
+     Si otro aparato escribió en medio, vuelve a leer y reintenta (nunca pisa). */
+  async function commit(token, ruta, mutar, archivos, mensaje, prog, quitar) {
+    const blobs = []; let n = 0;
+    for (const a of archivos || []) {
+      n++; prog && prog('Subiendo ' + n + ' de ' + archivos.length + '…');
+      const r = await gh(token, '/git/blobs', { method: 'POST', body: { content: await b64(a.blob), encoding: 'base64' } });
+      blobs.push({ path: a.ruta, mode: '100644', type: 'blob', sha: r.sha });
+    }
+    let q = (quitar || []).map(p => ({ path: p, mode: '100644', type: 'blob', sha: null }));
+    for (let intento = 0; intento < 5; intento++) {
+      prog && prog('Guardando…');
+      const ref = await gh(token, '/git/ref/heads/main');
+      const base = ref.object.sha, com = await gh(token, '/git/commits/' + base);
+      const t = await gh(token, '/contents/' + enc(ruta) + '?ref=' + base, { raw: true, permitir: [404] });
+      let d = null; if (!(t && t._status === 404)) { try { d = JSON.parse(t); } catch (e) {} }
+      d = mutar(d);
+      const cuerpo = { base_tree: com.tree.sha, tree: blobs.concat(q, [{ path: ruta, mode: '100644', type: 'blob', content: JSON.stringify(d, null, 1) + '\n' }]) };
+      let arbol = await gh(token, '/git/trees', { method: 'POST', body: cuerpo, permitir: q.length ? [422] : [] });
+      if (arbol._status) { q = []; continue; } // algo por borrar ya no estaba: se reintenta sin borrar
+      const nuevo = await gh(token, '/git/commits', { method: 'POST', body: { message: mensaje, tree: arbol.sha, parents: [base] } });
+      const up = await gh(token, '/git/refs/heads/main', { method: 'PATCH', body: { sha: nuevo.sha, force: false }, permitir: [409, 422] });
+      if (!up._status) return d;
+      await new Promise(r => setTimeout(r, 1500 + Math.random() * 2000));
+    }
+    throw new Error('GitHub estuvo ocupado; intenta otra vez.');
+  }
+
+  window.Subir = { prepararHojas, leer, enviar, nuevoId, hoy, slug, rutasHojas, incorporada, foto, leerJson, commit };
 })();
